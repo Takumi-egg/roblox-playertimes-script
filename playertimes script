@@ -1,0 +1,65 @@
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+
+local playTimeDataStore = DataStoreService:GetDataStore("PlayerPlayTime")
+
+local function onPlayerAdded(player)
+    local leaderstats = Instance.new("Folder")
+    leaderstats.Name = "leaderstats"
+    leaderstats.Parent = player
+
+    local playTime = Instance.new("IntValue")
+    playTime.Name = "プレイ時間"
+    playTime.Parent = leaderstats
+
+    local success, savedTime = pcall(function()
+        return playTimeDataStore:GetAsync(player.UserId)
+    end)
+
+    if success and savedTime then
+        playTime.Value = savedTime
+    else
+        playTime.Value = 0
+        warn("プレイヤー(" .. player.Name .. ")のデータの読み込みに失敗しました。")
+    end
+end
+
+local function onPlayerRemoving(player)
+    local leaderstats = player:FindFirstChild("leaderstats")
+    if leaderstats and leaderstats:FindFirstChild("プレイ時間") then
+        local currentTime = leaderstats["プレイ時間"].Value
+        
+        local success, err = pcall(function()
+            playTimeDataStore:SetAsync(player.UserId, currentTime)
+        end)
+
+        if not success then
+            warn("プレイヤー(" .. player.Name .. ")のデータの保存に失敗しました: " .. tostring(err))
+        end
+    end
+end
+
+for _, player in ipairs(Players:GetPlayers()) do
+    onPlayerAdded(player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+Players.PlayerRemoving:Connect(onPlayerRemoving)
+
+game:BindToClose(function()
+    if #Players:GetPlayers() > 0 then
+        for _, player in ipairs(Players:GetPlayers()) do
+            onPlayerRemoving(player)
+        end
+    end
+end)
+
+while true do
+    wait(60)
+    for _, player in ipairs(Players:GetPlayers()) do
+        local leaderstats = player:FindFirstChild("leaderstats")
+        if leaderstats and leaderstats:FindFirstChild("プレイ時間") then
+            leaderstats["プレイ時間"].Value += 1
+        end
+    end
+end
